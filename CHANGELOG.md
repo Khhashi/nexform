@@ -10,6 +10,7 @@ This file lists important changes to BuildView. It follows [Keep a Changelog](ht
 
 ### Fixed
 
+- The 3D view fits the building itself: origin and geo-reference markers far from the building are left out, so the model no longer shows up small in a corner.
 - Text the database cannot store (such as a NUL character) in a web address, email or comment is refused with 422 instead of failing with 500.
 
 ### Added

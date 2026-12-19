@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { ModelLoadError, type LoadStage } from "./progress";
 import { sortFloorNames } from "./filters";
 import { isClick, toModelIdMap, type Selection } from "./selection";
+import { isMarkerName, itemName } from "./markers";
 import { views, type Projection, type ViewName } from "./views";
 
 /** Colour for the selected object. */
@@ -147,11 +148,39 @@ export async function createViewer(
         progressCallback: (fraction) => onStage?.("converting", fraction),
       },
     });
+    const model = fragments.list.get(name);
+    const box = model && (await buildingBox(model).catch(() => null));
+    if (box) buildingBoxes.set(name, box);
+  }
+
+  // Boxes around each model without its origin and geo-reference markers.
+  const buildingBoxes = new Map<string, THREE.Box3>();
+
+  async function buildingBox(model: FRAGS.FragmentsModel) {
+    const proxies = await model.getItemsOfCategories([
+      /^IFCBUILDINGELEMENTPROXY$/,
+    ]);
+    const ids = Object.values(proxies).flat();
+    if (ids.length === 0) return null;
+    const data = await model.getItemsData(ids, {
+      attributesDefault: false,
+      attributes: ["Name"],
+    });
+    const markers = new Set(
+      ids.filter((_, i) => isMarkerName(itemName(data[i]))),
+    );
+    if (markers.size === 0) return null;
+    const keep = (await model.getItemsIdsWithGeometry()).filter(
+      (id) => !markers.has(id),
+    );
+    return keep.length > 0 ? model.getMergedBox(keep) : null;
   }
 
   function modelsBox() {
     const box = new THREE.Box3();
-    for (const model of fragments.list.values()) box.union(model.box);
+    for (const [id, model] of fragments.list) {
+      box.union(buildingBoxes.get(id) ?? model.box);
+    }
     return box;
   }
 
